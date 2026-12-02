@@ -674,10 +674,23 @@ class StringType(StandardEncodeMixin, PrimitiveOrConstructedType):
         return data.encode(self.ENCODING)
 
     def decode_primitive_contents(self, data, offset, length):
-        return data[offset:offset + length].decode(self.ENCODING)
+        try:
+            return data[offset:offset + length].decode(self.ENCODING)
+        except UnicodeDecodeError as e:
+            raise DecodeError(
+                "Expected a valid {} string, but got '{}'.".format(
+                    self.ENCODING, binascii.hexlify(e.object).decode('ascii')),
+                offset=offset)
 
     def decode_constructed_segments(self, segments):
-        return bytearray().join(segments).decode(self.ENCODING)
+        data = bytearray().join(segments)
+
+        try:
+            return data.decode(self.ENCODING)
+        except UnicodeDecodeError as e:
+            raise DecodeError(
+                "Expected a valid {} string, but got '{}'.".format(
+                    self.ENCODING, binascii.hexlify(e.object).decode('ascii')))
 
 
 class MembersType(StandardEncodeMixin, StandardDecodeMixin, Type):
