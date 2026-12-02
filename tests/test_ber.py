@@ -3157,6 +3157,18 @@ class Asn1ToolsBerTest(Asn1ToolsBaseTest):
 
             self.assertEqual(str(cm.exception), message)
 
+    def test_decode_truncated_object_identifier(self):
+        all_types = asn1tools.compile_files('tests/files/all_types.asn')
+
+        # A subidentifier whose last byte has the continuation bit set
+        # (0x81) but is not followed by any more data. Decoding must raise
+        # a DecodeError rather than letting a raw IndexError escape.
+        with self.assertRaises(asn1tools.DecodeError) as cm:
+            all_types.decode('Objectidentifier', b'\x06\x02\x2a\x81')
+
+        self.assertIn('Ran out of data when reading object identifier',
+                      str(cm.exception))
+
     def test_all_types_constructed_definite_length(self):
         all_types = asn1tools.compile_files('tests/files/all_types.asn')
 
