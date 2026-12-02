@@ -583,6 +583,60 @@ class Asn1ToolsDerTest(Asn1ToolsBaseTest):
 
         self.assert_encode_decode(rfc5280, 'Certificate', decoded, encoded)
 
+    def test_decode_array_tag_mismatch(self):
+        # A tag mismatch while decoding a SEQUENCE OF / SET OF element must
+        # raise a DecodeError. Previously the decoder got stuck in an infinite
+        # loop because the mismatching element did not advance the offset.
+        foo = asn1tools.compile_string(
+            "Foo DEFINITIONS ::= BEGIN "
+            "A ::= SEQUENCE OF INTEGER "
+            "B ::= SET OF INTEGER "
+            "END",
+            'der')
+
+        # Content holds a NULL (tag 0x05) where an INTEGER (tag 0x02) is
+        # expected.
+        with self.assertRaises(asn1tools.DecodeError):
+            foo.decode('A', b'\x30\x03\x05\x01\x00')
+
+        with self.assertRaises(asn1tools.DecodeError):
+            foo.decode('B', b'\x31\x03\x05\x01\x00')
+
+    def test_decode_sequence_of_choice_no_hang(self):
+        # Regression test for a decode hang: a SET/SEQUENCE OF a CHOICE whose
+        # alternatives share the same tag produces data that cannot be decoded
+        # unambiguously. The decoder must raise a DecodeError instead of
+        # looping forever on its own encoded output.
+        foo = asn1tools.compile_string(
+            "Foo DEFINITIONS ::= BEGIN "
+            "Element1 ::= SEQUENCE { e1values [0] IMPLICIT Element2 } "
+            "Element2 ::= SET SIZE (1..MAX) OF Element3 "
+            "Element3 ::= CHOICE { e3choice1 Element4, e3choice2 Element7 } "
+            "Element4 ::= SEQUENCE { e4id OBJECT IDENTIFIER, "
+            "                        e4values SET OF Element5 } "
+            "Element5 ::= SEQUENCE { e5value Element6 } "
+            "Element6 ::= SEQUENCE { e6id OBJECT IDENTIFIER, "
+            "                        e6value INTEGER (0..MAX) } "
+            "Element7 ::= SEQUENCE SIZE (1..MAX) OF OBJECT IDENTIFIER "
+            "END",
+            'der')
+
+        encoded = foo.encode(
+            'Element1',
+            {
+                'e1values': [
+                    ('e3choice1', {
+                        'e4id': '1.2.3',
+                        'e4values': [
+                            {'e5value': {'e6id': '4.5.6', 'e6value': 10}}
+                        ]
+                    })
+                ]
+            })
+
+        with self.assertRaises(asn1tools.DecodeError):
+            foo.decode('Element1', encoded)
+
 
 if __name__ == '__main__':
     unittest.main()
