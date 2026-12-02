@@ -450,12 +450,17 @@ def decode_object_identifier(data, offset, end_offset):
 def decode_object_identifier_subidentifier(data, offset):
     decoded = 0
 
-    while data[offset] & 0x80:
-        decoded += (data[offset] & 0x7f)
-        decoded <<= 7
-        offset += 1
+    try:
+        while data[offset] & 0x80:
+            decoded += (data[offset] & 0x7f)
+            decoded <<= 7
+            offset += 1
 
-    decoded += data[offset]
+        decoded += data[offset]
+    except IndexError:
+        raise OutOfByteDataError(
+            'Ran out of data when reading object identifier',
+            offset=offset)
 
     return decoded, offset + 1
 
