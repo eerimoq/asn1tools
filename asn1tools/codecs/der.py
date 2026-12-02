@@ -2,7 +2,10 @@
 
 """
 
+import binascii
+
 from . import ber
+from . import DecodeError
 from . import restricted_utc_time_to_datetime
 from . import restricted_utc_time_from_datetime
 from . import restricted_generalized_time_to_datetime
@@ -60,7 +63,14 @@ class StringType(StandardEncodeMixin, Type):
 
     def decode_content(self, data, offset, length):
         end_offset = offset + length
-        return data[offset:end_offset].decode(self.ENCODING), end_offset
+
+        try:
+            return data[offset:end_offset].decode(self.ENCODING), end_offset
+        except UnicodeDecodeError as e:
+            raise DecodeError(
+                "Expected a valid {} string, but got '{}'.".format(
+                    self.ENCODING, binascii.hexlify(e.object).decode('ascii')),
+                offset=offset)
 
 
 class ArrayType(StandardEncodeMixin, Type):

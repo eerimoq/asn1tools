@@ -239,6 +239,23 @@ class Asn1ToolsDerTest(Asn1ToolsBaseTest):
         for type_name, decoded, encoded in datas:
             self.assert_encode_decode(foo, type_name, decoded, encoded)
 
+    def test_utf8_string_bad_content(self):
+        foo = asn1tools.compile_string(
+            "Foo DEFINITIONS AUTOMATIC TAGS ::= "
+            "BEGIN "
+            "A ::= UTF8String "
+            "END",
+            'der')
+
+        # 0xff 0xfe are not valid UTF-8 and must raise a DecodeError,
+        # not a raw UnicodeDecodeError.
+        with self.assertRaises(asn1tools.DecodeError) as cm:
+            foo.decode('A', b'\x0c\x02\xff\xfe')
+
+        self.assertEqual(
+            str(cm.exception),
+            "A: Expected a valid utf-8 string, but got 'fffe'. (At offset: 2)")
+
     def test_graphic_string(self):
         foo = asn1tools.compile_string(
             "Foo DEFINITIONS AUTOMATIC TAGS ::= "
