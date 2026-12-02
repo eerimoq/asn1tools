@@ -34,6 +34,7 @@ from .ber import encode_tag
 from .ber import encode_real
 from .ber import decode_length
 from .ber import decode_real
+from .ber import check_decode_error
 
 
 class Type(ber.StandardDecodeMixin, ber.Type):
@@ -90,6 +91,9 @@ class ArrayType(StandardEncodeMixin, Type):
 
         while (offset - start_offset) < length:
             decoded_element, offset = self.element_type.decode(data, offset)
+            # A tag mismatch returns TAG_MISMATCH without advancing the
+            # offset. Without this check the loop would never terminate.
+            check_decode_error(self.element_type, decoded_element, data, offset)
             decoded.append(decoded_element)
 
         return decoded, offset
