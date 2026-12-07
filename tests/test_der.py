@@ -223,6 +223,49 @@ class Asn1ToolsDerTest(Asn1ToolsBaseTest):
         for type_name, decoded, encoded in datas:
             self.assert_encode_decode(foo, type_name, decoded, encoded)
 
+    def test_set_of(self):
+        foo = asn1tools.compile_string(
+            "Foo DEFINITIONS AUTOMATIC TAGS ::= "
+            "BEGIN "
+            "A ::= SET OF INTEGER "
+            "B ::= SET OF UTF8String "
+            "C ::= SEQUENCE { "
+            "  a SET OF OCTET STRING "
+            "} "
+            "D ::= SET OF CHOICE { "
+            "  a NULL, "
+            "  b INTEGER "
+            "} "
+            "END",
+            'der')
+
+        # X.690, 11.6: the encodings are sorted, whatever the order of
+        # the values, and a shorter encoding is padded with 0-octets.
+        datas = [
+            ('A',
+             [3, 1, 256, 2],
+             [1, 2, 3, 256],
+             b'\x31\x0d\x02\x01\x01\x02\x01\x02\x02\x01\x03\x02\x02\x01\x00'),
+            ('B',
+             ['b', 'a', 'ab'],
+             ['a', 'b', 'ab'],
+             b'\x31\x0a\x0c\x01\x61\x0c\x01\x62\x0c\x02\x61\x62'),
+            ('C',
+             {'a': [b'\x01\x02', b'\x01', b'']},
+             {'a': [b'', b'\x01', b'\x01\x02']},
+             b'\x30\x0b\xa0\x09\x04\x00\x04\x01\x01\x04\x02\x01\x02'),
+            ('D',
+             [('b', 5), ('a', None)],
+             [('a', None), ('b', 5)],
+             b'\x31\x05\x80\x00\x81\x01\x05'),
+            ('A', [], [], b'\x31\x00')
+        ]
+
+        for type_name, decoded_1, decoded_2, encoded in datas:
+            self.assertEqual(foo.encode(type_name, decoded_1), encoded)
+            self.assertEqual(foo.encode(type_name, decoded_2), encoded)
+            self.assertEqual(foo.decode(type_name, encoded), decoded_2)
+
     def test_utf8_string(self):
         foo = asn1tools.compile_string(
             "Foo DEFINITIONS AUTOMATIC TAGS ::= "
