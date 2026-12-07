@@ -195,6 +195,22 @@ class SetOf(ArrayType):
                                     Tag.SET,
                                     element_type)
 
+    def encode_content(self, data, values=None):
+        # X.690, 11.6: the encodings of the components of a set-of value
+        # appear in ascending order, compared as octet strings with the
+        # shorter ones padded at their trailing end with 0-octets.
+        encoded_elements = []
+
+        for entry in data:
+            encoded_element = bytearray()
+            self.element_type.encode(entry, encoded_element)
+            encoded_elements.append(bytes(encoded_element))
+
+        length = max([len(element) for element in encoded_elements] + [0])
+        encoded_elements.sort(key=lambda element: element.ljust(length, b'\x00'))
+
+        return bytearray(b''.join(encoded_elements))
+
 
 class UTF8String(StringType):
 
